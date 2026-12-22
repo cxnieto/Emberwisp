@@ -1,8 +1,6 @@
 EMBERWISP
-Design, programming and art: Christian Xavier Nieto
+A game by Christian Xavier Nieto
 
-Sprites, backgrounds and logo: drawn in code for this game
-Sound effects: synthesized in code
-
-Font
-Fredoka - The Fredoka Project Authors - SIL Open Font License 1.1
+Fonts
+Grenze Gotisch - The Grenze Gotisch Project Authors - SIL Open Font License 1.1
+Grenze - The Grenze Project Authors - SIL Open Font License 1.1
