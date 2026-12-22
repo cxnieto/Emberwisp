@@ -2,6 +2,8 @@
 
 A one-button shadow play made in Unity. You are a paper lantern on a string, flying across a lit cloth full of black cut-out puppets. The flame inside is your light and your life: it burns down with time, rain and every hit, and fireflies feed it.
 
+![The Dragon](Docs/dragon.jpg)
+
 It started as a Flappy Bird clone I made to learn Unity. Same button, a lot more theatre around it.
 
 ## What's in it
@@ -13,6 +15,11 @@ It started as a Flappy Bird clone I made to learn Unity. Same button, a lot more
 - Six lanterns that fly differently, papers, tassels and flame upgrades
 - A 20-page playbook hidden in the scenes, 30 trophies
 - High contrast, bigger light and reduced motion in the options
+
+| | |
+|---|---|
+| ![Menu](Docs/menu.jpg) | ![Festival](Docs/festival.jpg) |
+| ![The Fox](Docs/fox.jpg) | ![River](Docs/river.jpg) |
 
 ## Controls
 
