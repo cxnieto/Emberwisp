@@ -109,11 +109,14 @@ public class Menu
             ("Options", "Sound, light and comfort.", "", () => Go(OptionsCard)),
             ("Quit", "Mind the step on your way out.", "", game.Quit),
         };
+        var art = new[] { null, Theme.Art("firefly"), Theme.Art("moth"), Theme.Art("flame"), Theme.Art($"lamp{P.lamp}_ink"), Theme.Art("page"), Bill.Sprite("star_on") };
         Button first = null;
         for (int i = 0; i < rows.Length; i++)
         {
             var r = rows[i];
-            var b = ui.Button(page, r.name, Bill.TL, 190f, -386f - i * 64f, 380f, 72f, () => r.go(), 38);
+            var b = i == 0 ? ui.Button(page, r.name, Bill.TL, 190f, -372f, 756f, 120f, () => r.go(), 60)
+                : i < 7 ? ui.Tile(page, r.name, art[i], 190f + (i - 1) % 3 * 254f, -498f - (i - 1) / 3 * 172f, 248f, 166f, () => r.go())
+                : ui.Button(page, r.name, Bill.TL, 190f + (i - 7) * 254f, -846f, 248f, 74f, () => r.go(), 38);
             b.GetComponent<Press>().onLit = () => { title.text = r.name; text.text = r.text; foot.text = r.foot; };
             first ??= b;
         }

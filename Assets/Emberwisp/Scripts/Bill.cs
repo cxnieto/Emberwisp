@@ -148,6 +148,27 @@ public class Bill
         return b;
     }
 
+    /// A playbill that works as a button, with a picture on top and its name below.
+    public Button Tile(Transform parent, string name, Sprite picture, float x, float y, float w, float h, UnityAction action)
+    {
+        var img = Box(parent, "card", TL, x, y, w, h);
+        img.raycastTarget = true;
+        img.name = name;
+        var b = img.gameObject.AddComponent<Button>();
+        b.transition = Selectable.Transition.SpriteSwap;
+        var on = Sprite("card_on");
+        b.spriteState = new SpriteState { highlightedSprite = on, selectedSprite = on, pressedSprite = on };
+        b.onClick.AddListener(Sound.Click);
+        b.onClick.AddListener(action);
+        img.gameObject.AddComponent<Press>().lift = 6f;
+        var pic = Icon(img.transform, "white", TC, new Vector2(0f, -22f));
+        pic.sprite = picture;
+        pic.preserveAspect = true;
+        pic.rectTransform.sizeDelta = new Vector2(w - 70f, h - 84f);
+        Label(img.transform, name, 31, BC, 0f, 24f, Theme.Ink, TextAnchor.LowerCenter, w);
+        return b;
+    }
+
     public Button Hot(Image img, UnityAction action)
     {
         img.raycastTarget = true;
