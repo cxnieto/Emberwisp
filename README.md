@@ -2,6 +2,8 @@
 
 A one-button shadow play made in Unity. You are a paper lantern on a string, flying across a lit cloth full of black cut-out puppets. The flame inside is your light and your life: it burns down with time, rain and every hit, and fireflies feed it.
 
+[**Download for Windows**](https://github.com/cxnieto/Emberwisp/releases/latest): unzip it and open the game, there is nothing to install.
+
 ![The Dragon](Docs/dragon.jpg)
 
 It started as a Flappy Bird clone I made to learn Unity. Same button, a lot more theatre around it.
