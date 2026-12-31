@@ -24,7 +24,7 @@ public class EmberwispImport : AssetPostprocessor
 
         if (assetPath.StartsWith(Root + "Art/"))
         {
-            bool set = file.StartsWith("bg") || file is "curtain" or "valance" or "audience";
+            bool set = file.StartsWith("bg") || file.StartsWith("sky") || file is "curtain" or "valance" or "audience";
             importer.mipmapEnabled = !set && file != "white";
             importer.spritePixelsPerUnit = set ? 108f : 128f;
             if (file.EndsWith("_bot") || file == "tail") pivot.y = file == "gbear_bot" ? 0.985f : 0.97f;
@@ -33,7 +33,7 @@ public class EmberwispImport : AssetPostprocessor
             else if (file.StartsWith("lamp")) pivot.y = 0.533f;
             else if (file.StartsWith("tassel")) pivot.y = 1f;
             else if (file == "flame") pivot.y = 0.05f;
-            else if (file.StartsWith("bg")) pivot.y = 0f;
+            else if (file.StartsWith("bg") || file.StartsWith("sky")) pivot.y = 0f;
             else if (file == "curtain") pivot = new Vector2(0f, 1f);
             else if (file == "valance") pivot.y = 1f;
             else if (file == "audience") pivot.y = 0f;
