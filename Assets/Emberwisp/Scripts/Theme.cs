@@ -34,6 +34,8 @@ public static class Theme
     {
         var (c, e, _) = Acts[act];
         float t = layer == 0 ? 0.24f : layer == 1 ? 0.42f : 0.62f;
-        return Color.Lerp(Color.Lerp(c, e, 0.55f), Ink, Options.Contrast ? t * 0.5f : t);
+        var tone = Color.Lerp(Color.Lerp(c, e, 0.55f), Ink, Options.Contrast ? t * 0.5f : t);
+        // the mountain is painted darker, so that its snow can be the lightest thing on it
+        return act == 3 ? new Color(Mathf.Min(1f, tone.r * 1.9f), Mathf.Min(1f, tone.g * 1.9f), Mathf.Min(1f, tone.b * 1.9f)) : tone;
     }
 }

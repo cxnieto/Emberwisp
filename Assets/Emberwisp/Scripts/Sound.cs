@@ -5,7 +5,11 @@ public class Sound : MonoBehaviour
 {
     const int Rate = 44100;
     static Sound instance;
-    AudioSource sfx, music;
+    readonly AudioSource[] voices = new AudioSource[8];
+    AudioSource music, last, rain;
+    int voice;
+    float wet;
+    bool low;
     AudioClip[] clips;
     string playing;
 
@@ -25,10 +29,12 @@ public class Sound : MonoBehaviour
 
     void Init()
     {
-        sfx = gameObject.AddComponent<AudioSource>();
+        for (int i = 0; i < voices.Length; i++) voices[i] = gameObject.AddComponent<AudioSource>();
         music = gameObject.AddComponent<AudioSource>();
-        music.loop = true;
-        music.ignoreListenerVolume = true;
+        last = gameObject.AddComponent<AudioSource>();
+        rain = gameObject.AddComponent<AudioSource>();
+        music.loop = last.loop = rain.loop = true;
+        music.ignoreListenerVolume = last.ignoreListenerVolume = true;
         var r = new System.Random(9);
         float soft = 0f;
         float N() => (float)r.NextDouble() * 2f - 1f;
@@ -64,7 +70,39 @@ public class Sound : MonoBehaviour
         });
         Set(Fx.Low, 0.5f, Notes(0.16f, 0.12f, 440f, 330f));
         Set(Fx.Curtain, 0.6f, (t, k) => Breath(0.05f) * Mathf.Sin(k * Mathf.PI) * 1.1f);
+
+        const int beat = Rate * 3, seam = Rate / 4;
+        var drops = new float[beat + seam];
+        float drop = 0f;
+        for (int i = 0; i < drops.Length; i++)
+        {
+            if (r.NextDouble() < 0.004) drop = 1f;
+            drop *= 0.985f;
+            drops[i] = Breath(0.25f) * 0.16f + N() * drop * 0.1f;
+        }
+        for (int i = 0; i < seam; i++) drops[i] = Mathf.Lerp(drops[beat + i], drops[i], i / (float)seam);
+        rain.clip = AudioClip.Create("Rain", beat, 1, Rate, false);
+        rain.clip.SetData(drops[..beat], 0);
+        rain.volume = 0f;
     }
+
+    /// One song goes out while the next comes in, and everything goes down in the interval.
+    void Update()
+    {
+        float d = Time.unscaledDeltaTime;
+        music.volume = Mathf.MoveTowards(music.volume, Options.Music * (low ? 0.35f : 1f), d * 0.9f);
+        if (last.isPlaying)
+        {
+            last.volume = Mathf.MoveTowards(last.volume, 0f, d * 0.7f);
+            if (last.volume <= 0f) last.Stop();
+        }
+        rain.volume = Mathf.MoveTowards(rain.volume, low ? wet * 0.3f : wet, d * 0.8f);
+        if (rain.volume > 0f && !rain.isPlaying) rain.Play();
+        else if (rain.volume <= 0f && rain.isPlaying) rain.Stop();
+    }
+
+    public static void Interval(bool on) => I.low = on;
+    public static void Rain(bool on) => I.wet = on ? 1f : 0f;
 
     static AudioClip Make(string name, float seconds, Func<float, float, float> f)
     {
@@ -76,7 +114,13 @@ public class Sound : MonoBehaviour
         return clip;
     }
 
-    static void Play(Fx f, float volume = 1f) => I.sfx.PlayOneShot(I.clips[(int)f], volume);
+    static void Play(Fx f, float volume = 1f, float pitch = 1f)
+    {
+        var s = I;
+        var v = s.voices[s.voice = (s.voice + 1) % s.voices.Length];
+        v.pitch = pitch;
+        v.PlayOneShot(s.clips[(int)f], volume);
+    }
 
     public static void Click() => Play(Fx.Click);
     public static void Hover() => Play(Fx.Hover);
@@ -84,12 +128,15 @@ public class Sound : MonoBehaviour
     public static void Curtain() => Play(Fx.Curtain);
     public static void Clap() => Play(Fx.Clap);
 
-    public static void For(Cue c)
+    /// Fireflies caught in a row climb a pentatonic scale.
+    static readonly int[] Scale = { 0, 2, 4, 7, 9, 12, 14, 16 };
+
+    public static void For(Cue c, int streak)
     {
         switch (c)
         {
-            case Cue.Tap: Play(Fx.Puff, 0.7f); break;
-            case Cue.Fly: Play(Fx.Fly); break;
+            case Cue.Tap: Play(Fx.Puff, 0.7f, UnityEngine.Random.Range(0.92f, 1.1f)); break;
+            case Cue.Fly: Play(Fx.Fly, 1f, Mathf.Pow(2f, Scale[Mathf.Clamp(streak - 1, 0, Scale.Length - 1)] / 12f)); break;
             case Cue.Moth: Play(Fx.Moth); break;
             case Cue.Page: Play(Fx.Page); break;
             case Cue.Ember: Play(Fx.Ember); Play(Fx.Clap, 0.6f); break;
@@ -105,16 +152,13 @@ public class Sound : MonoBehaviour
     public static void Music(string name)
     {
         var s = I;
-        s.music.volume = Options.Music;
         if (s.playing == name) return;
         s.playing = name;
+        (s.last, s.music) = (s.music, s.last);
         s.music.clip = Resources.Load<AudioClip>("Music/" + name);
+        s.music.volume = 0f;
         if (s.music.clip) s.music.Play();
     }
 
-    public static void Refresh()
-    {
-        AudioListener.volume = Options.Sfx;
-        I.music.volume = Options.Music;
-    }
+    public static void Refresh() => AudioListener.volume = Options.Sfx;
 }

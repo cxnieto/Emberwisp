@@ -21,7 +21,7 @@ public class Stage : MonoBehaviour
     Material puppet, danger, cloth, dark, spark;
     Transform props, set;
     readonly List<SpriteRenderer>[] layers = { new(), new(), new() };
-    SpriteRenderer ground, curtainL, curtainR, valance;
+    SpriteRenderer sky, ground, curtainL, curtainR, valance;
     readonly List<SpriteRenderer> crowd = new();
     SpriteRenderer guard, part;
     readonly Stack<Puppet> pool = new();
@@ -52,6 +52,7 @@ public class Stage : MonoBehaviour
         Quad("Dark", dark, 40);
         for (int l = 0; l < 3; l++)
             for (int i = 0; i < 3; i++) layers[l].Add(Lantern.Part(set, "bg0_0", -90 + l * 10, puppet));
+        sky = Lantern.Part(set, "sky0", -95, puppet);
         ground = Lantern.Part(set, "white", -69, puppet);
         guard = Lantern.Part(set, "guard0", -50, puppet);
         part = Lantern.Part(guard.transform, "guard0_part", -51, puppet);
@@ -113,7 +114,8 @@ public class Stage : MonoBehaviour
         act = a;
         for (int l = 0; l < 3; l++)
             foreach (var r in layers[l]) { r.sprite = Theme.Art($"bg{a}_{l}"); r.color = Theme.Layer(a, l); r.transform.localScale = new Vector3(1f, a is 1 or 4 ? 1.09f : 1f, 1f); }
-        ground.color = Theme.Layer(a, 2);
+        sky.sprite = Theme.Art("sky" + a);
+        ground.color = Theme.Layer(a, 2) * new Color(0.8f, 0.8f, 0.8f, 1f);
         cloth.SetColor("_LampColor", Theme.Acts[a].lamp);
     }
 
@@ -161,6 +163,13 @@ public class Stage : MonoBehaviour
     public void HurtBoss() => bossPain = 1f;
     public void DropBoss() => bossDown = true;
 
+    /// A little of the wick that stays behind the lantern.
+    public void Trail(Vector3 at, float speed, bool gliding)
+    {
+        if (Options.Calm) return;
+        Emit(at + (Vector3)Random.insideUnitCircle * 0.12f, new Vector2(-speed * 0.6f, Random.Range(-0.5f, 0.3f)), gliding ? Theme.Warm : Theme.Flame, Random.Range(0.05f, 0.09f), Random.Range(0.4f, 0.8f));
+    }
+
     public void Burst(Vector3 at, Color c, int n, float speed, float size = 0.12f, float life = 0.7f)
     {
         for (int i = 0; i < n; i++)
@@ -200,6 +209,10 @@ public class Stage : MonoBehaviour
             float w = layers[l][0].sprite.bounds.size.x, off = Mathf.Repeat(scroll * (0.08f + l * 0.14f), w);
             for (int i = 0; i < 3; i++) layers[l][i].transform.position = new Vector3((i - 1) * w - off + w * 0.5f, -3.55f - l * 0.08f - drop, 0f);
         }
+        float air = Mathf.SmoothStep(0f, 1f, raised);
+        sky.transform.position = new Vector3(Options.Calm ? 0f : Mathf.Sin(scroll * 0.012f) * 0.7f, -4.2f + (1f - air) * 1.5f, 0f);
+        sky.transform.localScale = Vector3.one * Mathf.Max(1f, HalfWidth / 8.9f);
+        sky.color = new Color(1f, 1f, 1f, air * (Options.Contrast ? 0.5f : 1f));
         ground.transform.position = new Vector3(0f, -4.6f, 0f);
         ground.transform.localScale = new Vector3(40f * 16f, 2.05f * 16f, 1f);
 

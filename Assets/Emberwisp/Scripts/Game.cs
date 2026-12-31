@@ -7,7 +7,7 @@ public class Game : MonoBehaviour
 {
     const float Dt = 1f / 120f;
 
-    enum State { Menu, Change, Ready, Play, Paused, Ending, Over }
+    enum State { Menu, Change, Ready, Play, Paused, Ending, Over, Resume }
 
     State state;
     Stage stage;
@@ -19,14 +19,14 @@ public class Game : MonoBehaviour
     Action again, onClosed;
     Course backdrop;
     float debt, overTime, rumble, scroll, showScale = 1.7f, backLight = 1f, tapHint;
-    int backdropAct = -1, bestBefore, show = -1;
-    bool letGo;
+    int backdropAct = -1, bestBefore, show = -1, night;
+    float still, trail;
+    bool letGo, inOptions, hadPad;
 
     static Profile P => Save.Data;
 
     void Start()
     {
-        Application.targetFrameRate = 120;
         stage = gameObject.AddComponent<Stage>();
         stage.Init(Camera.main);
         lamp = new GameObject("Lantern").AddComponent<Lantern>();
@@ -90,7 +90,8 @@ public class Game : MonoBehaviour
     {
         scene = null;
         again = () => StartDaily(d);
-        bestBefore = P.dailyKey == Save.Today ? P.dailyBest : 0;
+        night = d.seed;
+        bestBefore = P.dailyKey == night ? P.dailyBest : 0;
         Launch(Catalog.ForDaily(d), d.lamp, -1, "Tonight's Show", d.Twist, Theme.Songs[d.act]);
     }
 
@@ -102,7 +103,9 @@ public class Game : MonoBehaviour
             menu.Close();
             Dress(lantern);
             show = -1;
-            debt = overTime = 0f;
+            debt = overTime = still = 0f;
+            inOptions = false;
+            Sound.Interval(false);
             backdropAct = -1;
             stage.Load(run.course, run.gone, boss);
             hud.Begin(run, scene, bestBefore);
@@ -127,9 +130,13 @@ public class Game : MonoBehaviour
         var m = Mouse.current;
         var g = Gamepad.current;
         var t = Touchscreen.current;
-        return (k != null && (k.spaceKey.isPressed || k.wKey.isPressed || k.upArrowKey.isPressed || k.enterKey.isPressed))
-            || (m != null && m.leftButton.isPressed) || (g != null && g.buttonSouth.isPressed) || (t != null && t.primaryTouch.press.isPressed);
+        return (k != null && (Down(k.anyKey) && !k.escapeKey.isPressed))
+            || (m != null && (Down(m.leftButton) || Down(m.rightButton))) || (t != null && Down(t.primaryTouch.press))
+            || (g != null && (Down(g.buttonSouth) || Down(g.buttonWest) || Down(g.buttonNorth) || Down(g.buttonEast) || Down(g.rightShoulder) || Down(g.leftShoulder) || Down(g.rightTrigger) || Down(g.leftTrigger)));
     }
+
+    /// A tap shorter than a frame counts too.
+    static bool Down(UnityEngine.InputSystem.Controls.ButtonControl b) => b.isPressed || b.wasPressedThisFrame;
 
     void Update()
     {
@@ -138,6 +145,10 @@ public class Game : MonoBehaviour
         var g = Gamepad.current;
         bool esc = (k != null && k.escapeKey.wasPressedThisFrame) || (g != null && g.startButton.wasPressedThisFrame);
         bool east = g != null && g.buttonEast.wasPressedThisFrame;
+
+        bool pad = g != null;
+        if (state == State.Play && (hadPad && !pad || !Application.isFocused)) Pause(true);
+        hadPad = pad;
 
         switch (state)
         {
@@ -174,7 +185,16 @@ public class Game : MonoBehaviour
                 break;
 
             case State.Paused:
-                if (esc) Pause(false);
+                if (!esc && !east) break;
+                if (inOptions) CloseOptions(); else Pause(false);
+                break;
+
+            case State.Resume:
+                if (esc) { Pause(true); break; }
+                if (!Pressing()) letGo = true;
+                if (!letGo || !Wants(true)) break;
+                hud.Banner("", "");
+                state = State.Play;
                 break;
 
             case State.Ending:
@@ -189,7 +209,9 @@ public class Game : MonoBehaviour
         hud.Frame(dt);
 
         rumble = Mathf.MoveTowards(rumble, 0f, dt * 2.4f);
-        if (g != null && Options.Rumble) g.SetMotorSpeeds(rumble * 0.6f, rumble);
+        if (g != null) g.SetMotorSpeeds(Options.Rumble ? rumble * 0.6f : 0f, Options.Rumble ? rumble : 0f);
+        bool on = state is State.Ready or State.Play or State.Ending;
+        Sound.Rain(on && run != null && run.course.Raining(run.s));
 #if UNITY_EDITOR
         if (k != null) Cheat(k);
 #endif
@@ -257,6 +279,12 @@ public class Game : MonoBehaviour
 
     void Play(float dt)
     {
+        if (still > 0f)
+        {
+            still -= dt;
+            Scenery(0f);
+            return;
+        }
         debt += dt;
         float before = run.s;
         while (debt >= Dt && !run.over)
@@ -266,6 +294,12 @@ public class Game : MonoBehaviour
         }
         scroll += run.s - before;
         Cues();
+        trail -= dt;
+        if (trail <= 0f && !run.over)
+        {
+            trail = run.body.gliding ? 0.05f : 0.11f;
+            stage.Trail(new Vector3(Stage.LampX - 0.2f, run.body.y - 0.45f, 0f), run.Speed, run.body.gliding);
+        }
         Scenery(dt);
         if (!run.over) return;
         state = State.Ending;
@@ -275,10 +309,12 @@ public class Game : MonoBehaviour
     void Scenery(float dt)
     {
         float light = run.setup.oneHit ? (run.over && !run.finished ? 0f : 1f) : run.over && !run.finished ? 0f : run.Glow;
-        var at = new Vector2(Stage.LampX, run.body.y);
         bool playing = state == State.Play;
+        // the rules run in steps of 1/120 s: what is left of the frame is drawn ahead, or the scenery shivers
+        float ahead = playing && !run.over ? debt : 0f;
+        var at = new Vector2(Stage.LampX, Mathf.Clamp(run.body.y + run.body.vy * ahead, Course.Floor, Course.Ceiling));
         lamp.Frame(at, run.body.vy, light, 1f, dt, playing && run.body.gliding, playing && run.safe > 0f, true);
-        stage.Frame(run.s, scroll, at, Mathf.Max(light, 0.02f), run.setup.traits.light, run.setup.dark, dt);
+        stage.Frame(run.s + run.Speed * ahead, scroll + run.Speed * ahead, at, Mathf.Max(light, 0.02f), run.setup.traits.light, run.setup.dark, dt);
     }
 
     void After(float dt)
@@ -299,7 +335,8 @@ public class Game : MonoBehaviour
         Scenery(dt);
         if (overTime < (run.finished ? 2f : 1.1f)) return;
         state = State.Over;
-        var report = P.Finish(run, scene, Save.Today);
+        // a show that crosses midnight still belongs to the night it started
+        var report = P.Finish(run, scene, run.setup.mode == Mode.Daily ? night : Save.Today);
         Save.Write();
         Action next = null;
         if (scene != null && run.finished && scene.Id < 29) { var s = Scenes.All[scene.Id + 1]; next = () => StartScene(s); }
@@ -311,6 +348,7 @@ public class Game : MonoBehaviour
         int act = scene != null ? scene.act : -1;
         Change(() =>
         {
+            Sound.Interval(false);
             hud.Hide();
             state = State.Over;
             if (act >= 0) menu.Open(act);
@@ -320,15 +358,31 @@ public class Game : MonoBehaviour
 
     void Pause(bool on)
     {
-        state = on ? State.Paused : State.Play;
-        hud.Pause(on, () => Pause(false), () => again(), Leave);
+        state = on ? State.Paused : State.Resume;
+        inOptions = letGo = false;
+        rumble = 0f;
+        Sound.Interval(on);
+        hud.Pause(on, () => Pause(false), OpenOptions, () => again(), Leave);
+        if (!on) hud.Banner("", "Tap to go on", 99f);
+    }
+
+    void OpenOptions()
+    {
+        inOptions = true;
+        hud.OptionsCard(Restyle, CloseOptions);
+    }
+
+    void CloseOptions()
+    {
+        PlayerPrefs.Save();
+        Pause(true);
     }
 
     void Cues()
     {
         foreach (var (cue, i) in run.cues)
         {
-            Sound.For(cue);
+            Sound.For(cue, run.streak);
             var at = new Vector3(Stage.LampX, run.body.y, 0f);
             var there = at;
             if (i >= 0) { var (px, py) = run.course.props[i].At(run.s); there = new Vector3(px - run.s + Stage.LampX, py, 0f); }
@@ -341,7 +395,7 @@ public class Game : MonoBehaviour
                 case Cue.Page: stage.Burst(at, Theme.Ivory, 18, 4f, 0.14f); stage.Cheer(1f); hud.Banner("", "A page of the playbook", 1.6f); break;
                 case Cue.Ember: lamp.Shine(); stage.Burst(at, Theme.Flame, 24, 5f); stage.Burst(stage.BossPoint, Theme.Amber, 26, 6f, 0.18f); stage.HurtBoss(); stage.Flash(0.5f); stage.Cheer(0.8f); break;
                 case Cue.Bell: stage.Burst(at, Theme.Warm, 20, 5f); stage.Shake(0.4f); rumble = 0.4f; break;
-                case Cue.Hit: lamp.Kick(1f); stage.Burst(at, Theme.Red, 18, 5f); stage.Shake(0.9f); stage.Flash(0.4f); rumble = 0.9f; break;
+                case Cue.Hit: lamp.Kick(1f); stage.Burst(at, Theme.Red, 18, 5f); stage.Shake(0.9f); stage.Flash(0.4f); rumble = 0.9f; still = Options.Calm ? 0f : 0.06f; break;
                 case Cue.Low: hud.Banner("", "The flame is low", 1.4f); break;
                 case Cue.Out: run.body.vy = 6f; stage.Burst(at, Theme.Hex("6A5A5E"), 26, 2.4f, 0.24f, 1.4f); stage.Shake(1f); rumble = 1f; if (scene != null && scene.Boss && run.flame > 0f) stage.DropBoss(); break;
                 case Cue.Finish: stage.Cheer(2.5f); stage.DropBoss(); for (int c = 0; c < 5; c++) stage.Burst(new Vector3(-5f + c * 2.5f, 3f, 0f), new[] { Theme.Red, Theme.Amber, Theme.Ivory, Theme.Flame, Theme.Hex("5E8FD8") }[c], 18, 6f, 0.16f, 1.8f); break;

@@ -25,7 +25,7 @@ It started as a Flappy Bird clone I made to learn Unity. Same button, a lot more
 
 ## Controls
 
-Space, left click, touch or gamepad A. Tap to rise, hold to glide on the way down. Esc pauses.
+Any key, a click, a touch or any gamepad button. Tap to rise, hold to glide on the way down. Esc or Start pauses, and the show waits for your next tap before it goes on.
 
 ## Running it
 

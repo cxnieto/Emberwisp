@@ -17,6 +17,7 @@ public class Hud
     Scene scene;
     int best, goal, starsWon;
     float bannerTime, starTime, toastTime, pop, shown;
+    bool beaten;
 
     public Hud()
     {
@@ -51,6 +52,8 @@ public class Hud
         run = r;
         scene = s;
         best = record;
+        beaten = false;
+        starTime = 0f;
         shown = r.Glow;
         Bill.Clear(play);
         embers.Clear();
@@ -125,7 +128,7 @@ public class Hud
         pop = Mathf.MoveTowards(pop, 0f, dt * 4f);
         count.text = goal > 0 ? $"{run.flies} / {goal}" : run.flies.ToString();
         count.color = goal > 0 && run.flies >= goal ? Theme.Amber : Theme.Ivory;
-        for (int i = 0; i < embers.Count; i++) embers[i].color = i < run.embers ? Color.white : new Color(0f, 0f, 0f, 0.4f);
+        for (int i = 0; i < embers.Count; i++) embers[i].color = i < run.embers ? Color.white : new Color(0.45f, 0.34f, 0.33f, 0.6f);
         if (flame)
         {
             shown = Mathf.MoveTowards(shown, run.Glow, dt * 1.4f);
@@ -138,6 +141,14 @@ public class Hud
             score.text = dark ? $"{run.Meters:0} m" : run.Score.ToString();
             score.rectTransform.localScale = Vector3.one * (0.8f + pop * 0.12f);
             if (bannerTime <= 0f) sub.text = "";
+            if (!beaten && best > 0 && (dark ? (int)run.Meters : run.Score) > best)
+            {
+                beaten = true;
+                Banner("", "New record", 1.6f);
+                Sound.Star();
+                Sound.Clap();
+            }
+            if (beaten) score.color = Theme.Amber;
         }
         if (progress)
         {
@@ -161,28 +172,44 @@ public class Hud
         if (bannerTime <= 0f && banner.text.Length > 0) Banner("", "");
     }
 
-    public void Pause(bool on, Action resume, Action retry, Action quit)
+    public void Pause(bool on, Action resume, Action options, Action retry, Action quit)
     {
         Bill.Clear(pause);
         pause.gameObject.SetActive(on);
         if (!on) return;
         ui.Shade(pause, 0.6f);
-        var card = ui.Box(pause, "bill", Bill.C, 0f, 0f, 560f, 500f).transform;
+        var sheet = ui.Group(pause, "Sheet");
+        sheet.gameObject.AddComponent<PageIn>();
+        var card = ui.Box(sheet, "bill", Bill.C, 0f, 0f, 560f, 600f).transform;
         ui.Ribbon(card, "Interval", Bill.TC, 0f, 40f);
-        var first = ui.Button(card, "Resume", Bill.TC, 0f, -100f, 400f, 92f, () => resume());
-        ui.Button(card, "Start over", Bill.TC, 0f, -214f, 400f, 92f, () => retry());
-        ui.Button(card, "Leave", Bill.TC, 0f, -328f, 400f, 92f, () => quit());
+        var first = ui.Button(card, "Resume", Bill.TC, 0f, -96f, 400f, 92f, () => resume());
+        ui.Button(card, "Options", Bill.TC, 0f, -208f, 400f, 92f, () => options());
+        ui.Button(card, "Start over", Bill.TC, 0f, -320f, 400f, 92f, () => retry());
+        ui.Button(card, "Leave", Bill.TC, 0f, -432f, 400f, 92f, () => quit());
         EventSystem.current.SetSelectedGameObject(first.gameObject);
+    }
+
+    public void OptionsCard(Action restyle, Action back, string focus = null)
+    {
+        Bill.Clear(pause);
+        ui.Shade(pause, 0.6f);
+        void Again() => OptionsCard(restyle, back, EventSystem.current.currentSelectedGameObject ? EventSystem.current.currentSelectedGameObject.name : null);
+        var first = OptionsBill.Draw(ui, pause, true, restyle, Again, back);
+        var same = focus == null ? null : Array.Find(pause.GetComponentsInChildren<Button>(), b => b.name == focus);
+        EventSystem.current.SetSelectedGameObject((same ? same : first).gameObject);
     }
 
     public void Results(Run r, Scene s, RunReport o, Action next, Action retry, Action quit)
     {
+        if (o.record) { Sound.Star(); Sound.Clap(); }
         play.gameObject.SetActive(false);
         Bill.Clear(over);
         stars.Clear();
         over.gameObject.SetActive(true);
         ui.Shade(over, 0.45f);
-        var card = ui.Box(over, "bill", Bill.C, 0f, -30f, 740f, 800f).transform;
+        var sheet = ui.Group(over, "Sheet");
+        sheet.gameObject.AddComponent<PageIn>().seconds = 0.4f;
+        var card = ui.Box(sheet, "bill", Bill.C, 0f, -30f, 740f, 800f).transform;
         string title = r.setup.mode switch
         {
             Mode.Scene => r.finished ? s.Id == 29 ? "The End" : s.Boss ? "Flame Won" : "Curtain" : r.flame > 0f ? "It Got Away" : "Lights Out",
@@ -227,7 +254,8 @@ public class Hud
         var focus = ui.Button(card, "Again", Bill.BL, 56f, 44f, w, 84f, () => retry());
         if (more) focus = ui.Button(card, "Next", Bill.BC, 0f, 44f, w, 84f, () => next());
         ui.Button(card, "Back", Bill.BR, -56f, 44f, w, 84f, () => quit());
-        EventSystem.current.SetSelectedGameObject(focus.gameObject);
+        EventSystem.current.SetSelectedGameObject(null);
+        sheet.GetComponent<PageIn>().focus = focus.gameObject;
         foreach (var t in o.trophies) toasts.Enqueue(t);
     }
 

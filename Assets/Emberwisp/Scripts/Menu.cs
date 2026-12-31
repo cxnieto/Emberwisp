@@ -16,8 +16,8 @@ public class Menu
     Text wax;
     Action here;
     int shelf;
-    float resetTime;
     string focus;
+    bool turned;
 
     static Profile P => Save.Data;
 
@@ -49,6 +49,7 @@ public class Menu
         if (push && here != null) back.Push(here);
         here = screen;
         focus = null;
+        turned = true;
         screen();
     }
 
@@ -70,6 +71,8 @@ public class Menu
         game.Showcase(-2);
         Bill.Clear(ui.Root);
         page = ui.Group(ui.Root, "Page");
+        if (turned) page.gameObject.AddComponent<PageIn>();
+        turned = false;
         if (dim > 0f) ui.Shade(page, dim);
         if (title != null) ui.Ribbon(page, title, Bill.TL, 180f, -118f);
         wax = ui.Wax(page);
@@ -354,32 +357,6 @@ public class Menu
     void OptionsCard()
     {
         Page(null);
-        var card = ui.Box(page, "bill", Bill.C, 0f, -30f, 720f, 800f).transform;
-        ui.Ribbon(card, "Options", Bill.TC, 0f, 44f);
-        static float Step(float v) => v >= 0.99f ? 0f : Mathf.Min(1f, v + 0.2f);
-        static string On(bool b) => b ? "on" : "off";
-        bool armed = Time.unscaledTime < resetTime;
-        var rows = new (string id, string text, Action act)[]
-        {
-            ("music", $"Music  {Options.Music * 100f:0}%", () => { Options.Music = Step(Options.Music); Sound.Refresh(); }),
-            ("sfx", $"Effects  {Options.Sfx * 100f:0}%", () => { Options.Sfx = Step(Options.Sfx); Sound.Refresh(); }),
-            ("light", $"Light size  {Options.Light * 100f:0}%", () => Options.Light = Options.Light >= 1.95f ? 1f : Options.Light + 0.25f),
-            ("contrast", "High contrast  " + On(Options.Contrast), () => { Options.Contrast = !Options.Contrast; game.Restyle(); }),
-            ("calm", "Reduce motion  " + On(Options.Calm), () => Options.Calm = !Options.Calm),
-            ("rumble", "Rumble  " + On(Options.Rumble), () => Options.Rumble = !Options.Rumble),
-            ("screen", "Full screen  " + On(Screen.fullScreen), () => Screen.fullScreen = !Screen.fullScreen),
-            ("reset", armed ? "Press again to erase" : "Erase progress", () => { if (armed) { Save.Reset(); resetTime = 0f; } else resetTime = Time.unscaledTime + 4f; }),
-        };
-        Button first = null;
-        for (int i = 0; i < rows.Length; i++)
-        {
-            var r = rows[i];
-            var b = ui.Button(card, r.text, Bill.TC, 0f, -70f - i * 72f, 540f, 76f, () => { r.act(); Again(); }, 38);
-            b.name = r.id;
-            first ??= b;
-        }
-        ui.Button(card, "Back", Bill.BC, 0f, 76f, 300f, 72f, Back, 38);
-        ui.Label(card, "A game by Christian Xavier Nieto", Bill.Tiny, Bill.BC, 0f, 34f, Theme.Brown, TextAnchor.UpperCenter, 600f);
-        Focus(first);
+        Focus(OptionsBill.Draw(ui, page, false, game.Restyle, Again, Back));
     }
 }
